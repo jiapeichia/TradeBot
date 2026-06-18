@@ -44,14 +44,17 @@ class PaperTrader:
         self._engine = engine
 
     def execute(self, signal: str, pair: str, price: float, atr: float, strategy_name: str = ""):
-        if self.risk_manager.check_drawdown(self.capital):
+        if self.risk_manager.check_drawdown(self.portfolio_value()):
             return  # kill switch active
 
         if signal == "BUY" and pair not in self.positions:
             sl = self.risk_manager.stop_loss(price, atr)
             tp = self.risk_manager.take_profit(price, sl)
             qty = self.risk_manager.position_size(self.capital, price, sl)
-            if qty <= 0 or price * qty > self.capital:
+            # Cap quantity to what we can actually afford
+            affordable = self.capital / price
+            qty = min(qty, affordable)
+            if qty <= 0:
                 return
             self.capital -= price * qty
             self.positions[pair] = Position(pair, price, qty, sl, tp)
